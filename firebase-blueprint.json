@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user career goals, preferences, and subscription status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "goal": { "type": "string" },
+        "level": { "type": "string", "enum": ["Beginner", "Intermediate", "Advanced"] },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "education": { "type": "string" },
+        "dailyAvailability": { "type": "string" },
+        "timeline": { "type": "string", "enum": ["3 months", "6 months", "1 year"] },
+        "constraints": { "type": "string" },
+        "plan": { "type": "string", "enum": ["Basic", "Pro", "Premium"] },
+        "onboardingCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "goal", "level", "plan", "onboardingCompleted"]
+    },
+    "Roadmap": {
+      "title": "Career Roadmap",
+      "description": "The AI-generated roadmap for a specific user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "phases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "description": { "type": "string" },
+              "status": { "type": "string", "enum": ["pending", "in-progress", "completed"] },
+              "progress": { "type": "number" },
+              "skills": { "type": "array", "items": { "type": "string" } },
+              "tasks": {
+                "type": "array",
+                "items": { "$ref": "RoadmapTask" }
+              }
+            }
+          }
+        },
+        "currentPhaseId": { "type": "string" },
+        "currentTaskId": { "type": "string" }
+      },
+      "required": ["userId", "phases", "currentPhaseId", "currentTaskId"]
+    },
+    "RoadmapTask": {
+      "title": "Roadmap Task",
+      "description": "A single task within a roadmap phase.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Medium", "Hard"] },
+        "timeEstimate": { "type": "string" },
+        "outcome": { "type": "string" },
+        "completed": { "type": "boolean" }
+      },
+      "required": ["id", "title", "description", "difficulty", "timeEstimate", "outcome", "completed"]
+    },
+    "ConsultationSession": {
+      "title": "Consultation Session",
+      "description": "A booked 1:1 session with an expert.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "expertId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string" },
+        "duration": { "type": "number" },
+        "status": { "type": "string", "enum": ["booked", "completed", "cancelled"] },
+        "notes": { "type": "string" }
+      },
+      "required": ["id", "userId", "expertId", "date", "time", "duration", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile document."
+    },
+    "/roadmaps/{userId}": {
+      "schema": "Roadmap",
+      "description": "User's personalized roadmap."
+    },
+    "/consultations/{consultationId}": {
+      "schema": "ConsultationSession",
+      "description": "Booked consultation sessions."
+    }
+  }
+}

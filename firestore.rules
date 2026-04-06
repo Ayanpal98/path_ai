@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches auth.uid)
+    // Fields:
+    //   - id: string (required)
+    //   - name: string (required)
+    //   - email: string (required, email format)
+    //   - goal: string (required)
+    //   - level: string (required, enum)
+    //   - skills: array of strings
+    //   - education: string
+    //   - dailyAvailability: string
+    //   - timeline: string (required, enum)
+    //   - constraints: string
+    //   - plan: string (required, enum)
+    //   - onboardingCompleted: bool (required)
+    //   - createdAt: string (date-time)
+    //
+    // Collection: roadmaps
+    // Document ID: {userId} (matches auth.uid)
+    // Fields:
+    //   - userId: string (required)
+    //   - phases: array of objects (required)
+    //   - currentPhaseId: string (required)
+    //   - currentTaskId: string (required)
+    //
+    // Collection: consultations
+    // Document ID: {consultationId}
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required, matches auth.uid)
+    //   - expertId: string (required)
+    //   - date: string (required, date format)
+    //   - time: string (required)
+    //   - duration: number (required)
+    //   - status: string (required, enum)
+    //   - notes: string
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.plan == 'Premium' ||
+        request.auth.token.email == "info.atsfy@gmail.com"
+      );
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['id', 'name', 'email', 'goal', 'level', 'plan', 'onboardingCompleted']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.level in ['Beginner', 'Intermediate', 'Advanced'] &&
+             data.plan in ['Basic', 'Pro', 'Premium'];
+    }
+
+    function isValidRoadmap(data) {
+      return hasRequiredFields(['userId', 'phases', 'currentPhaseId', 'currentTaskId']) &&
+             data.userId is string && data.phases is list;
+    }
+
+    function isValidConsultation(data) {
+      return hasRequiredFields(['id', 'userId', 'expertId', 'date', 'time', 'duration', 'status']) &&
+             data.userId is string && data.expertId is string &&
+             data.status in ['booked', 'completed', 'cancelled'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                    request.resource.data.email == resource.data.email;
+    }
+
+    match /roadmaps/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidRoadmap(request.resource.data);
+      allow update: if isOwner(userId) && isValidRoadmap(request.resource.data);
+    }
+
+    match /consultations/{consultationId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.userId && isValidConsultation(request.resource.data);
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin()) && isValidConsultation(request.resource.data);
+    }
+  }
+}
